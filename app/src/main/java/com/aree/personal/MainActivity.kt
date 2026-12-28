@@ -23,7 +23,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +63,7 @@ val THEMES = listOf(
     Palette("Emerald", 0xFF08241A, 0xFF113527, 0xFF6FD9A4, 0xFF1F6347, 0xFFE6F8EE, true),
     Palette("Midnight", 0xFF0F1226, 0xFF1B2040, 0xFF9DB0FF, 0xFF3B4587, 0xFFECEEFF, true),
     Palette("Sunset Gold", 0xFF231708, 0xFF382611, 0xFFFFC35C, 0xFF7A531A, 0xFFFFF2DA, true),
-    Palette("Charcoal Coral", 0xFF17181B, 0xFF25272C, 0xFFFF8A75, 0xFF5B3A36, 0xFFF4F1EF, true),
+    Palette("Noir Ember", 0xFF0B0C10, 0xFF1B1D23, 0xFFFF6A3D, 0xFF4A2A22, 0xFFF5F2EF, true),
 )
 
 private fun scheme(p: Palette): ColorScheme {
@@ -94,12 +93,14 @@ class MainActivity : ComponentActivity() {
             var entered by remember { mutableStateOf(Cloud.user() != null || Store.skippedSignIn(this)) }
             MaterialTheme(colorScheme = scheme(THEMES[theme.coerceIn(THEMES.indices)]), typography = rememberAreeType()) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    if (!onboarded) Welcome { Store.setOnboarded(this@MainActivity); onboarded = true }
+                    else {
                     Backdrop()
                     Box(Modifier.safeDrawingPadding()) {
                         val stage = if (!onboarded) 0 else if (!entered) 1 else 2
                         Crossfade(stage, animationSpec = tween(600), label = "stage") {
                             when (it) {
-                                0 -> Welcome { Store.setOnboarded(this@MainActivity); onboarded = true }
+                                0 -> {}
                                 1 -> SignInScreen { entered = true }
                                 else -> Main(tick, theme, { tick++ }) { picked ->
                                     theme = picked
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -123,31 +125,6 @@ class MainActivity : ComponentActivity() {
         Scheduler.rescheduleAll(this)
         tick++ // reload data changed from notification buttons
         Cloud.sync(this) { tick++ }
-    }
-}
-
-@Composable
-fun Welcome(onStart: () -> Unit) {
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onStart() }
-    var level by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { delay(300); level = 0.75f }
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        LiquidHeart(level, Modifier.size(180.dp))
-        Spacer(Modifier.height(32.dp))
-        Text(
-            "Everything for u my heart", Modifier.enter(), style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text("Yaad dilane ke liye notification ki ijazat chahiye.", textAlign = TextAlign.Center)
-        Spacer(Modifier.height(40.dp))
-        MagneticButton("Get Started", Modifier.fillMaxWidth()) {
-            if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else onStart()
-        }
     }
 }
 
@@ -176,6 +153,7 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var more by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Reminder?>(null) }
+    var feature by remember { mutableStateOf<String?>(null) }
     val reminders = remember(tick) { Store.reminders(context).sortedBy { it.hour * 60 + it.minute } }
 
     fun newReminder() {
@@ -224,7 +202,7 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
                         label = "tab",
                     ) { shown ->
                         when (shown) {
-                            0 -> Home(reminders, refresh) { tab = it }
+                            0 -> Home(reminders, refresh) { tab = it; if (it == 4) { more = 0; feature = null } }
                             1 -> ReminderList(
                                 reminders, { editing = it }, ::change, ::remove,
                                 { change(it.copy(id = Store.nextId(context), key = java.util.UUID.randomUUID().toString())) },
@@ -233,12 +211,13 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
                             3 -> Notes()
                             else -> Column(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.height(12.dp))
-                                PillTabs(listOf("Themes", "History", "Settings", "Account"), more) { more = it }
+                                PillTabs(listOf("Features", "Themes", "History", "Settings", "Account"), more) { more = it; feature = null }
                                 Crossfade(more, label = "more") {
                                     when (it) {
-                                        0 -> Themes(theme, onTheme)
-                                        1 -> History(remember(tick) { Store.history(context) })
-                                        2 -> Settings()
+                                        0 -> Features(feature) { feature = it }
+                                        1 -> Looks(theme, onTheme)
+                                        2 -> History(remember(tick) { Store.history(context) })
+                                        3 -> Settings()
                                         else -> Account(refresh)
                                     }
                                 }
@@ -287,6 +266,7 @@ fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = colors.onPrimary)
+                        Text(hijriToday(LocalContext.current), color = colors.onPrimary, style = MaterialTheme.typography.labelMedium)
                         Text("Assalam o Alaikum", style = MaterialTheme.typography.headlineMedium, color = colors.onPrimary)
                     }
                     Logo(60)
@@ -304,7 +284,7 @@ fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
         item {
             val tiles = listOf(
                 Triple(Icons.Rounded.Alarm, "Reminders", 1), Triple(Icons.Rounded.PhotoLibrary, "Gallery", 2),
-                Triple(Icons.Rounded.MenuBook, "Shayari", 3), Triple(Icons.Rounded.Palette, "Themes", 4),
+                Triple(Icons.Rounded.MenuBook, "Shayari", 3), Triple(Icons.Rounded.AutoAwesome, "Features", 4),
             )
             tiles.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -394,28 +374,6 @@ fun History(entries: List<Entry>) {
                         Text(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(e.time)))
                         if (!e.done) Text("Reason: " + e.reason.ifBlank { "(khali)" })
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun Themes(selected: Int, onSelect: (Int) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Heading("Themes") }
-        itemsIndexed(THEMES) { i, p ->
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 12.dp).enter().clip(RoundedCornerShape(28.dp))
-                    .background(Color(p.bg)).clickable { onSelect(i) }.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(p.name, color = Color(p.text), modifier = Modifier.weight(1f))
-                listOf(p.card, p.secondary, p.primary).forEach {
-                    Box(Modifier.padding(start = 6.dp).size(26.dp).clip(CircleShape).background(Color(it)))
-                }
-                Box(Modifier.padding(start = 10.dp).size(24.dp)) {
-                    if (i == selected) Icon(Icons.Rounded.CheckCircle, "Chuna hua", tint = Color(p.text))
                 }
             }
         }

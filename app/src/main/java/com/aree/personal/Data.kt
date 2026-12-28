@@ -122,7 +122,7 @@ object Store {
     @Synchronized
     fun addHistory(c: Context, entries: List<Entry>) {
         if (entries.isEmpty()) return
-        val all = (history(c) + entries).distinctBy { it.time }.sortedBy { it.time }.takeLast(500)
+        val all = (history(c) + entries).distinctBy { it.time }.sortedBy { it.time }.takeLast(3000)
         val a = JSONArray(all.map {
             JSONObject().put("title", it.title).put("category", it.category)
                 .put("time", it.time).put("done", it.done).put("reason", it.reason)
@@ -148,7 +148,7 @@ object Store {
             JSONObject().put("title", r.title).put("category", r.category)
                 .put("time", System.currentTimeMillis()).put("done", done).put("reason", reason)
         )
-        while (a.length() > 500) a.remove(0)
+        while (a.length() > 3000) a.remove(0)
         prefs(c).edit().putString("history", a.toString()).apply()
     }
 

@@ -1,0 +1,3 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="24%">
+    <bitmap android:src="@drawable/logo" android:tint="#2A303C" />
+</inset>

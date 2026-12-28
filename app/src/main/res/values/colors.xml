@@ -1,0 +1,8 @@
+<resources>
+    <color name="bg_classic">#FFFFFF</color>
+    <color name="bg_noir">#101115</color>
+    <color name="bg_rose">#B8506B</color>
+    <color name="bg_sand">#F3E4CB</color>
+    <color name="bg_emerald">#0F3B2C</color>
+    <color name="bg_night">#1B2040</color>
+</resources>
