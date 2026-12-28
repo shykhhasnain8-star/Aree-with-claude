@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "897429319819",
+    "project_id": "aree-claude-cbd30",
+    "storage_bucket": "aree-claude-cbd30.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897429319819:android:ce88bde66bab562e10a48e",
+        "android_client_info": {
+          "package_name": "com.aree.personal"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "897429319819-jd50d8dcqea9mv69j5krnfcinrq26rvv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFt6yhxeBEDWS8b1SxaERL2KaCTZJq5TE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "897429319819-jd50d8dcqea9mv69j5krnfcinrq26rvv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:897429319819:android:05d6b22f63d7f7ba10a48e",
+        "android_client_info": {
+          "package_name": "com.aree.personal.he"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "897429319819-jd50d8dcqea9mv69j5krnfcinrq26rvv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFt6yhxeBEDWS8b1SxaERL2KaCTZJq5TE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "897429319819-jd50d8dcqea9mv69j5krnfcinrq26rvv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

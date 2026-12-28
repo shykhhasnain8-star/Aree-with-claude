@@ -77,14 +77,15 @@ private fun channel(c: Context, sound: Boolean, vibrate: Boolean): String {
 }
 
 private fun show(c: Context, r: Reminder) {
-    val text = if (r.messages.isEmpty()) r.note.ifBlank { "${r.category} ka waqt ho gaya" }
-    else r.messages[if (r.rotate) r.messageIndex % r.messages.size else 0]
+    val list = r.messages.ifEmpty { presetMessages(r.category, r.title) }
+    val text = if (list.isEmpty()) r.note.ifBlank { "${r.category} ka waqt ho gaya" }
+    else list[if (r.rotate) r.messageIndex % list.size else 0]
 
     val open = PendingIntent.getActivity(
         c, r.id, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
     )
     val input = RemoteInput.Builder(KEY_REASON).setLabel("Kyun nahi? Reason likho").build()
-    val reason = NotificationCompat.Action.Builder(0, "Reason likho ✍️", Scheduler.action(c, r.id, REASON))
+    val reason = NotificationCompat.Action.Builder(0, "Reason", Scheduler.action(c, r.id, REASON))
         .addRemoteInput(input)
         .setAllowGeneratedReplies(false)
         .build()
@@ -100,7 +101,7 @@ private fun show(c: Context, r: Reminder) {
         .setAutoCancel(true)
         .addAction(0, doneLabel(r.category), Scheduler.action(c, r.id, DONE))
         .addAction(reason)
-        .addAction(0, "Snooze $SNOOZE_MINUTES min", Scheduler.action(c, r.id, SNOOZE))
+        .addAction(0, "Baad", Scheduler.action(c, r.id, SNOOZE))
         .build()
     post(c, r.id, n)
 }

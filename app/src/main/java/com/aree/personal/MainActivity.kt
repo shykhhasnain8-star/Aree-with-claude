@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Scheduler.rescheduleAll(this)
         tick++ // reload data changed from notification buttons
+        Cloud.sync(this) { tick++ }
     }
 }
 
@@ -165,7 +166,7 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("🏠" to "Home", "⏰" to "Reminders", "📝" to "History", "🎨" to "Themes")
+                listOf("🏠" to "Home", "⏰" to "Reminders", "📝" to "History", "🎨" to "Themes", "👤" to "Account")
                     .forEachIndexed { i, (icon, label) ->
                         NavigationBarItem(tab == i, { tab = i }, { Text(icon) }, label = { Text(label) })
                     }
@@ -179,10 +180,11 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
             when (tab) {
                 0 -> Home(reminders)
                 1 -> ReminderList(reminders, { editing = it }) {
-                    Store.save(context, it); Scheduler.schedule(context, it); refresh()
+                    Store.edit(context, it); Scheduler.schedule(context, it); refresh(); Cloud.sync(context)
                 }
                 2 -> History(remember(tick) { Store.history(context) })
-                else -> Themes(theme, onTheme)
+                3 -> Themes(theme, onTheme)
+                else -> Account(refresh)
             }
         }
     }
@@ -334,7 +336,7 @@ fun Editor(initial: Reminder, isNew: Boolean, close: () -> Unit) {
         }
         OutlinedTextField(
             messages, { messages = it }, Modifier.fillMaxWidth(), minLines = 3,
-            label = { Text("Apne messages (har line aik message)") },
+            label = { Text("Apne messages (khali = tayyar messages)") },
         )
         Toggle("Messages badal badal kar aayen", r.rotate) { r = r.copy(rotate = it) }
         Toggle("Sound", r.sound) { r = r.copy(sound = it) }
@@ -350,8 +352,9 @@ fun Editor(initial: Reminder, isNew: Boolean, close: () -> Unit) {
             if (saved.nextTrigger() == null) {
                 error = if (saved.repeat == "days") "Kam az kam aik din chuno." else "Aane wala date/time chuno."
             } else {
-                Store.save(context, saved)
+                Store.edit(context, saved)
                 Scheduler.schedule(context, saved)
+                Cloud.sync(context)
                 close()
             }
         }) { Text("Save") }
@@ -367,6 +370,7 @@ fun Editor(initial: Reminder, isNew: Boolean, close: () -> Unit) {
                 TextButton(onClick = {
                     Scheduler.cancel(context, initial.id)
                     Store.delete(context, initial.id)
+                    Cloud.sync(context)
                     close()
                 }) { Text("Delete") }
             },

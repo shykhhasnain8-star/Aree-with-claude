@@ -7,12 +7,13 @@ import java.util.Calendar
 
 val CATEGORIES = listOf("Namaz", "Gym", "Daily Routine", "Madarsa", "Hifz", "Wake-up", "Sleep", "Custom")
 
+// Kept short so Android never cuts the button text.
 fun doneLabel(category: String) = when (category) {
-    "Namaz" -> "Parh li ✅"
-    "Gym", "Madarsa" -> "Chale gaye ✅"
-    "Wake-up" -> "Uth gaye ✅"
-    "Sleep" -> "So rahe hain ✅"
-    else -> "Ho gaya ✅"
+    "Namaz" -> "Parh li"
+    "Gym", "Madarsa" -> "Gaya ✓"
+    "Wake-up" -> "Utha"
+    "Sleep" -> "Soya"
+    else -> "Done ✓"
 }
 
 data class Reminder(
@@ -33,6 +34,8 @@ data class Reminder(
     val messageIndex: Int,
     val sound: Boolean,
     val vibrate: Boolean,
+    val key: String = java.util.UUID.randomUUID().toString(),
+    val updated: Long = 0,
 ) {
     /** Next time this reminder should ring after [now], or null if never. */
     fun nextTrigger(now: Long = System.currentTimeMillis()): Long? {
@@ -61,6 +64,7 @@ data class Reminder(
         .put("enabled", enabled).put("messages", JSONArray(messages))
         .put("rotate", rotate).put("messageIndex", messageIndex)
         .put("sound", sound).put("vibrate", vibrate)
+        .put("key", key).put("updated", updated)
 
     companion object {
         fun fromJson(o: JSONObject): Reminder {
@@ -74,6 +78,7 @@ data class Reminder(
                 o.getBoolean("enabled"), (0 until m.length()).map { m.getString(it) },
                 o.getBoolean("rotate"), o.getInt("messageIndex"),
                 o.getBoolean("sound"), o.getBoolean("vibrate"),
+                o.optString("key", "r" + o.getInt("id")), o.optLong("updated"),
             )
         }
     }
@@ -97,8 +102,32 @@ object Store {
     @Synchronized
     fun save(c: Context, r: Reminder) = write(c, reminders(c).filter { it.id != r.id } + r)
 
+    /** A change made by the user; newer changes win during sync. */
+    fun edit(c: Context, r: Reminder) = save(c, r.copy(updated = System.currentTimeMillis()))
+
     @Synchronized
-    fun delete(c: Context, id: Int) = write(c, reminders(c).filter { it.id != id })
+    fun delete(c: Context, id: Int, time: Long = System.currentTimeMillis()) {
+        val gone = find(c, id) ?: return
+        val o = JSONObject(prefs(c).getString("deleted", "{}")!!).put(gone.key, time)
+        prefs(c).edit().putString("deleted", o.toString()).apply()
+        write(c, reminders(c).filter { it.id != id })
+    }
+
+    fun deleted(c: Context): Map<String, Long> {
+        val o = JSONObject(prefs(c).getString("deleted", "{}")!!)
+        return o.keys().asSequence().associateWith { o.getLong(it) }
+    }
+
+    @Synchronized
+    fun addHistory(c: Context, entries: List<Entry>) {
+        if (entries.isEmpty()) return
+        val all = (history(c) + entries).distinctBy { it.time }.sortedBy { it.time }.takeLast(500)
+        val a = JSONArray(all.map {
+            JSONObject().put("title", it.title).put("category", it.category)
+                .put("time", it.time).put("done", it.done).put("reason", it.reason)
+        })
+        prefs(c).edit().putString("history", a.toString()).apply()
+    }
 
     private fun write(c: Context, list: List<Reminder>) {
         prefs(c).edit().putString("reminders", JSONArray(list.map { it.toJson() }).toString()).apply()
