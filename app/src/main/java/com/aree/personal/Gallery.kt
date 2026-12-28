@@ -59,11 +59,12 @@ import javax.crypto.spec.PBEKeySpec
 
 object Lock {
     var unlocked by mutableStateOf(false)
+    var diary by mutableStateOf(false)
     var picking = false
 }
 
 /** Photos are stored AES-GCM encrypted in the app's private folder. */
-private object Vault {
+object Vault {
     private const val ALIAS = "aree_vault"
 
     private fun key(): SecretKey {
@@ -80,7 +81,7 @@ private object Vault {
         }
     }
 
-    private fun dir(c: Context) = File(c.filesDir, "vault").apply { mkdirs() }
+    fun dir(c: Context) = File(c.filesDir, "vault").apply { mkdirs() }
 
     fun list(c: Context): List<File> = dir(c).listFiles().orEmpty().sortedByDescending { it.name }
 
@@ -89,6 +90,19 @@ private object Vault {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val sealed = cipher.doFinal(plain)
         File(dir(c), "${System.currentTimeMillis()}-${System.nanoTime()}").writeBytes(cipher.iv + sealed)
+    }
+
+    fun read(file: File): ByteArray {
+        val data = file.readBytes()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, 12))
+        return cipher.doFinal(data, 12, data.size - 12)
+    }
+
+    fun write(file: File, plain: ByteArray) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val sealed = cipher.doFinal(plain)
+        file.writeBytes(cipher.iv + sealed)
     }
 
     fun image(file: File, maxSide: Int): Bitmap? = runCatching {
@@ -176,7 +190,7 @@ fun Gallery() {
 }
 
 @Composable
-private fun PinScreen() {
+fun PinScreen(name: String = "Private Gallery", onOpen: () -> Unit = { Lock.unlocked = true }) {
     val context = LocalContext.current
     val creating = remember { !Pin.exists(context) }
     var pin by remember { mutableStateOf("") }
@@ -192,7 +206,7 @@ private fun PinScreen() {
         } else if (creating) {
             if (pin == first) {
                 Pin.set(context, pin)
-                Lock.unlocked = true
+                onOpen()
             } else {
                 first = ""
                 message = "PIN match nahi hua, dobara banao"
@@ -200,7 +214,7 @@ private fun PinScreen() {
         } else if (Pin.waitSeconds(context) > 0) {
             message = "${Pin.waitSeconds(context)} second ruko"
         } else if (Pin.check(context, pin)) {
-            Lock.unlocked = true
+            onOpen()
         } else {
             message = "Galat PIN"
         }
@@ -213,7 +227,7 @@ private fun PinScreen() {
     ) {
         Logo(96)
         Spacer(Modifier.height(16.dp))
-        Text(if (creating) "Naya PIN banao" else "Private Gallery", style = MaterialTheme.typography.headlineMedium)
+        Text(if (creating) "Naya PIN banao" else name, style = MaterialTheme.typography.headlineMedium)
         if (creating) Text("PIN bhool gaye to wapas nahi milega.", textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(

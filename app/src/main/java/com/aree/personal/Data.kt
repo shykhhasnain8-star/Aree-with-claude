@@ -132,6 +132,7 @@ object Store {
 
     private fun write(c: Context, list: List<Reminder>) {
         prefs(c).edit().putString("reminders", JSONArray(list.map { it.toJson() }).toString()).apply()
+        updateWidgets(c)
     }
 
     @Synchronized
@@ -150,6 +151,7 @@ object Store {
         )
         while (a.length() > 3000) a.remove(0)
         prefs(c).edit().putString("history", a.toString()).apply()
+        updateWidgets(c)
     }
 
     @Synchronized

@@ -61,6 +61,8 @@ private fun save(c: Context, kind: String, list: List<Item>) {
 private fun day(time: Long) = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(time))
 
 private val FEATURES = listOf(
+    "Music" to "Apne gaane, background mein bhi",
+    "Backup" to "Google Drive par backup aur restore",
     "Namaz" to "Aaj ki namazein, streak, mahine ki report",
     "Calendar" to "Mahine ka namaz calendar",
     "Hifz" to "Sabaq, sabqi aur manzil",
@@ -94,6 +96,8 @@ fun Features(open: String?, onOpen: (String?) -> Unit) {
         TextButton(onClick = { onOpen(null) }) { Text("Wapas") }
         Heading(open)
         when (open) {
+            "Music" -> MusicPage()
+            "Backup" -> BackupPage()
             "Namaz" -> NamazPage()
             "Calendar" -> CalendarPage()
             "Hifz" -> ItemsPage("hifz", "Kya parha", listOf("Sabaq", "Sabqi", "Manzil"))

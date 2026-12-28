@@ -118,11 +118,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!Lock.picking) Lock.unlocked = false
+        Lock.diary = false
     }
 
     override fun onResume() {
         super.onResume()
         Scheduler.rescheduleAll(this)
+        updateWidgets(this)
         tick++ // reload data changed from notification buttons
         Cloud.sync(this) { tick++ }
     }

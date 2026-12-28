@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val KINDS = listOf("Shayari", "Notes", "Quotes", "Diary")
+private val KINDS = listOf("Shayari", "Notes", "Quotes", "Diary", "Voice")
 
 data class Note(val id: Long, val kind: String, val title: String, val body: String)
 
@@ -87,6 +87,14 @@ fun Notes() {
         Heading("Dil ki baatein")
         PillTabs(KINDS, KINDS.indexOf(kind)) { kind = KINDS[it] }
         Spacer(Modifier.height(12.dp))
+        if (kind == "Voice") {
+            VoiceNotes()
+            return@Column
+        }
+        if (kind == "Diary" && !Lock.diary) {
+            PinScreen("Private Diary") { Lock.diary = true }
+            return@Column
+        }
         SearchExpand(search) { search = it }
         MagneticButton("Naya $kind", Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             editing = Note(System.currentTimeMillis(), kind, "", "")
