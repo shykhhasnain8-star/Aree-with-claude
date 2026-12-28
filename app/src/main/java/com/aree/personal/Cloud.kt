@@ -6,7 +6,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.ClearCredentialStateRequest
@@ -137,7 +136,7 @@ fun Account(refresh: () -> Unit) {
     }
 
     Column {
-        Text("Account", fontSize = 28.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(vertical = 16.dp))
+        Heading("Account")
         val current = user
         if (current == null) {
             Text("Sign in karo taake reminders aur history cloud mein save hon.")

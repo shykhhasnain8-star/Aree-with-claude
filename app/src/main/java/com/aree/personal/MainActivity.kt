@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -33,8 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,8 +86,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             var theme by remember { mutableIntStateOf(Store.theme(this)) }
             var onboarded by remember { mutableStateOf(Store.onboarded(this)) }
-            MaterialTheme(colorScheme = scheme(THEMES[theme.coerceIn(THEMES.indices)])) {
+            MaterialTheme(colorScheme = scheme(THEMES[theme.coerceIn(THEMES.indices)]), typography = rememberAreeType()) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Backdrop()
                     Box(Modifier.safeDrawingPadding()) {
                         if (!onboarded) {
                             Welcome { Store.setOnboarded(this@MainActivity); onboarded = true }
@@ -99,6 +99,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!Lock.picking) Lock.unlocked = false
     }
 
     override fun onResume() {
@@ -121,10 +126,11 @@ fun Welcome(onStart: () -> Unit) {
     ) {
         AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { it / 3 }) {
             Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("♥", fontSize = 72.sp, color = colors.primary)
+                Logo(140)
+                Spacer(Modifier.height(24.dp))
                 Text(
-                    "Everything for u my heart", fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-                    fontSize = 32.sp, lineHeight = 40.sp, textAlign = TextAlign.Center,
+                    "Everything for u my heart", style = MaterialTheme.typography.displaySmall,
+                    color = colors.primary, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -163,12 +169,14 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
         )
     }
 
+    var more by remember { mutableIntStateOf(0) }
     Scaffold(
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar {
-                listOf("🏠" to "Home", "⏰" to "Reminders", "📝" to "History", "🎨" to "Themes", "👤" to "Account")
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                listOf("🏠" to "Home", "⏰" to "Alarms", "🖼" to "Gallery", "📖" to "Notes", "✨" to "More")
                     .forEachIndexed { i, (icon, label) ->
-                        NavigationBarItem(tab == i, { tab = i }, { Text(icon) }, label = { Text(label) })
+                        NavigationBarItem(tab == i, { tab = i }, { Text(icon, fontSize = 20.sp) }, label = { Text(label) })
                     }
             }
         },
@@ -177,14 +185,27 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
         },
     ) { padding ->
         Box(Modifier.padding(padding).padding(horizontal = 16.dp).fillMaxSize()) {
-            when (tab) {
-                0 -> Home(reminders)
-                1 -> ReminderList(reminders, { editing = it }) {
-                    Store.edit(context, it); Scheduler.schedule(context, it); refresh(); Cloud.sync(context)
+            Crossfade(tab, label = "tab") { shown ->
+                when (shown) {
+                    0 -> Home(reminders) { tab = it }
+                    1 -> ReminderList(reminders, { editing = it }) {
+                        Store.edit(context, it); Scheduler.schedule(context, it); refresh(); Cloud.sync(context)
+                    }
+                    2 -> Gallery()
+                    3 -> Notes()
+                    else -> Column {
+                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Themes", "History", "Account").forEachIndexed { i, label ->
+                                FilterChip(more == i, { more = i }, { Text(label) })
+                            }
+                        }
+                        when (more) {
+                            0 -> Themes(theme, onTheme)
+                            1 -> History(remember(tick) { Store.history(context) })
+                            else -> Account(refresh)
+                        }
+                    }
                 }
-                2 -> History(remember(tick) { Store.history(context) })
-                3 -> Themes(theme, onTheme)
-                else -> Account(refresh)
             }
         }
     }
@@ -196,11 +217,11 @@ private fun time(h: Int, m: Int): String {
 }
 
 @Composable
-private fun Heading(text: String) =
-    Text(text, fontSize = 28.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(vertical = 16.dp))
+fun Heading(text: String) =
+    Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
 
 @Composable
-private fun Tile(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Tile(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val base = Modifier.fillMaxWidth().padding(bottom = 12.dp).animateContentSize()
     Card(
         modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
@@ -210,19 +231,54 @@ private fun Tile(onClick: (() -> Unit)? = null, content: @Composable ColumnScope
 }
 
 @Composable
-fun Home(reminders: List<Reminder>) {
+fun Home(reminders: List<Reminder>, open: (Int) -> Unit) {
     val upcoming = reminders.filter { it.enabled }
         .mapNotNull { r -> r.nextTrigger()?.let { it to r } }.sortedBy { it.first }
-    LazyColumn {
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(contentPadding = PaddingValues(bottom = 80.dp)) {
         item {
-            Heading("Assalam o Alaikum ♥")
-            Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()))
-            Spacer(Modifier.height(16.dp))
-            if (upcoming.isEmpty()) Tile { Text("Abhi koi reminder nahi. + dabao aur pehla banao.") }
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp).clip(RoundedCornerShape(32.dp))
+                    .background(Brush.linearGradient(listOf(colors.primary, colors.secondary)))
+                    .padding(24.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = colors.onPrimary)
+                        Text("Assalam o Alaikum", style = MaterialTheme.typography.headlineMedium, color = colors.onPrimary)
+                    }
+                    Logo(56, colors.onPrimary)
+                }
+                Spacer(Modifier.height(20.dp))
+                val next = upcoming.firstOrNull()
+                Text(if (next == null) "Koi reminder nahi" else "Agla reminder", color = colors.onPrimary)
+                if (next != null) {
+                    Text(next.second.title, style = MaterialTheme.typography.headlineSmall, color = colors.onPrimary)
+                    Text(SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(next.first)), color = colors.onPrimary)
+                }
+            }
+            val tiles = listOf(
+                Triple("⏰", "Reminders", 1), Triple("🖼", "Private Gallery", 2),
+                Triple("📖", "Shayari & Notes", 3), Triple("🎨", "Themes", 4),
+            )
+            tiles.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { (icon, label, target) ->
+                        Box(Modifier.weight(1f)) {
+                            Tile(onClick = { open(target) }) {
+                                Text(icon, fontSize = 32.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            if (upcoming.size > 1) Heading("Aage kya hai")
         }
-        items(upcoming.take(5)) { (at, r) ->
+        items(upcoming.drop(1).take(5)) { (at, r) ->
             Tile {
-                Text(r.title, fontSize = 20.sp)
+                Text(r.title, style = MaterialTheme.typography.titleLarge)
                 Text(r.category + " • " + SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(at)))
             }
         }

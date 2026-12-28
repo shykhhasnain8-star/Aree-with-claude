@@ -25,6 +25,18 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/aree.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/aree.jks" >> "$GITHUB_ENV"
+      - name: Fonts
+        run: |
+          D=app/src/main/assets/fonts
+          mkdir -p $D
+          curl -fsSL -o $D/figtree.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/figtree/Figtree%5Bwght%5D.ttf'
+          curl -fsSL -o $D/urbanist.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/urbanist/Urbanist%5Bwght%5D.ttf'
+          if curl -fsSL -o /tmp/satoshi.zip https://api.fontshare.com/v2/fonts/download/satoshi; then
+            unzip -j -o /tmp/satoshi.zip '*/Satoshi-Variable.ttf' -d $D && mv $D/Satoshi-Variable.ttf $D/satoshi.ttf || true
+          fi
+      - name: Satoshi included
+        if: hashFiles('app/src/main/assets/fonts/satoshi.ttf') != ''
+        run: echo yes
       - run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
