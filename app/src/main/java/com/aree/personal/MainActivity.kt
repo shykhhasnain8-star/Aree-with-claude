@@ -282,6 +282,7 @@ fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
                 }
             }
         }
+        item { BatteryWarning() }
         item { PrayerCard(refresh) }
         item {
             val tiles = listOf(
@@ -385,8 +386,9 @@ fun History(entries: List<Entry>) {
 @Composable
 fun Settings() {
     val context = LocalContext.current
-    Column {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 90.dp)) {
         Heading("Settings")
+        NotificationCheck()
         Tile {
             Text("\"Baad\" button kitni der baad yaad dilaye", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
