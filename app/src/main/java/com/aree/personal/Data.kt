@@ -10,10 +10,10 @@ val CATEGORIES = listOf("Namaz", "Gym", "Daily Routine", "Madarsa", "Hifz", "Wak
 // Kept short so Android never cuts the button text.
 fun doneLabel(category: String) = when (category) {
     "Namaz" -> "Parh li"
-    "Gym", "Madarsa" -> "Gaya ✓"
+    "Gym", "Madarsa" -> "Gaya"
     "Wake-up" -> "Utha"
     "Sleep" -> "Soya"
-    else -> "Done ✓"
+    else -> "Done"
 }
 
 data class Reminder(
@@ -36,6 +36,7 @@ data class Reminder(
     val vibrate: Boolean,
     val key: String = java.util.UUID.randomUUID().toString(),
     val updated: Long = 0,
+    val soundUri: String = "",
 ) {
     /** Next time this reminder should ring after [now], or null if never. */
     fun nextTrigger(now: Long = System.currentTimeMillis()): Long? {
@@ -64,7 +65,7 @@ data class Reminder(
         .put("enabled", enabled).put("messages", JSONArray(messages))
         .put("rotate", rotate).put("messageIndex", messageIndex)
         .put("sound", sound).put("vibrate", vibrate)
-        .put("key", key).put("updated", updated)
+        .put("key", key).put("updated", updated).put("soundUri", soundUri)
 
     companion object {
         fun fromJson(o: JSONObject): Reminder {
@@ -78,7 +79,7 @@ data class Reminder(
                 o.getBoolean("enabled"), (0 until m.length()).map { m.getString(it) },
                 o.getBoolean("rotate"), o.getInt("messageIndex"),
                 o.getBoolean("sound"), o.getBoolean("vibrate"),
-                o.optString("key", "r" + o.getInt("id")), o.optLong("updated"),
+                o.optString("key", "r" + o.getInt("id")), o.optLong("updated"), o.optString("soundUri"),
             )
         }
     }
@@ -159,6 +160,10 @@ object Store {
         }.reversed()
     }
 
+    fun snooze(c: Context) = prefs(c).getInt("snooze", 10)
+    fun setSnooze(c: Context, minutes: Int) = prefs(c).edit().putInt("snooze", minutes).apply()
+    fun skippedSignIn(c: Context) = prefs(c).getBoolean("skipSignIn", false)
+    fun skipSignIn(c: Context) = prefs(c).edit().putBoolean("skipSignIn", true).apply()
     fun theme(c: Context) = prefs(c).getInt("theme", 0)
     fun setTheme(c: Context, i: Int) = prefs(c).edit().putInt("theme", i).apply()
     fun onboarded(c: Context) = prefs(c).getBoolean("onboarded", false)

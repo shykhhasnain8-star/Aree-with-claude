@@ -17,6 +17,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -40,6 +42,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -152,7 +155,24 @@ fun Gallery() {
             if (!Lock.picking) Lock.unlocked = false
         }
     }
-    if (Lock.unlocked) Photos() else PinScreen()
+    var prayed by remember { mutableStateOf(allPrayed(prayerDay(context))) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            prayed = allPrayed(prayerDay(context))
+            if (!prayed) Lock.unlocked = false
+            delay(2000)
+        }
+    }
+    when {
+        !prayed -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Heading("Gallery band hai")
+            Text("Aaj ki paanchon namaz poori karo. Fajr par gallery phir band ho jayegi.")
+            Spacer(Modifier.height(16.dp))
+            PrayerCard()
+        }
+        Lock.unlocked -> Photos()
+        else -> PinScreen()
+    }
 }
 
 @Composable
@@ -202,7 +222,7 @@ private fun PinScreen() {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         )
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { submit() }) { Text("Kholo") }
+        MagneticButton("Kholo") { submit() }
         Text(message, Modifier.padding(top = 8.dp))
     }
 }
@@ -212,7 +232,7 @@ private fun Photo(file: File, maxSide: Int, scale: ContentScale, modifier: Modif
     val bitmap by produceState<Bitmap?>(null, file) {
         value = withContext(Dispatchers.IO) { Vault.image(file, maxSide) }
     }
-    Box(modifier) {
+    Box(if (bitmap == null) modifier.shimmer() else modifier) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = scale) }
     }
 }
@@ -224,7 +244,6 @@ private fun Photos() {
     var files by remember { mutableStateOf(Vault.list(context)) }
     var open by remember { mutableStateOf<File?>(null) }
     var status by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         Lock.picking = false
@@ -241,10 +260,10 @@ private fun Photos() {
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading("Gallery") }
-            Button(onClick = {
+            MagneticButton("Photos add karo") {
                 Lock.picking = true
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text("+ Photos") }
+            }
         }
         Text("Encrypted copies. Uninstall karne par mit jayengi. Phone wali asal photos wahin rehti hain.",
             style = MaterialTheme.typography.bodySmall)
@@ -272,24 +291,13 @@ private fun Photos() {
                 Photo(file, 2000, ContentScale.Fit, Modifier.weight(1f).fillMaxWidth())
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Button(onClick = { open = null }) { Text("Band") }
-                    Button(onClick = { confirm = true }) { Text("Delete") }
-                }
-            }
-        }
-        if (confirm) {
-            AlertDialog(
-                onDismissRequest = { confirm = false },
-                title = { Text("Photo hamesha ke liye delete?") },
-                confirmButton = {
-                    TextButton(onClick = {
+                    HoldButton("Dabaye rakho") {
                         file.delete()
                         files = Vault.list(context)
-                        confirm = false
                         open = null
-                    }) { Text("Delete") }
-                },
-                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-            )
+                    }
+                }
+            }
         }
     }
 }

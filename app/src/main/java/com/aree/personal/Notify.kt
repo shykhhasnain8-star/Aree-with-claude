@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -19,7 +20,6 @@ private const val DONE = "com.aree.personal.DONE"
 private const val REASON = "com.aree.personal.REASON"
 private const val SNOOZE = "com.aree.personal.SNOOZE"
 private const val KEY_REASON = "reason"
-private const val SNOOZE_MINUTES = 10
 
 object Scheduler {
     private fun pending(c: Context, id: Int, action: String, mutable: Boolean = false): PendingIntent {
@@ -54,7 +54,7 @@ object Scheduler {
     }
 
     fun snooze(c: Context, id: Int) =
-        set(c, System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L, pending(c, id, SNOOZED))
+        set(c, System.currentTimeMillis() + Store.snooze(c) * 60_000L, pending(c, id, SNOOZED))
 
     fun cancel(c: Context, id: Int) {
         val am = c.getSystemService(AlarmManager::class.java)
@@ -66,11 +66,16 @@ object Scheduler {
     fun rescheduleAll(c: Context) = Store.reminders(c).forEach { schedule(c, it) }
 }
 
-private fun channel(c: Context, sound: Boolean, vibrate: Boolean): String {
-    val id = "reminders_s${if (sound) 1 else 0}_v${if (vibrate) 1 else 0}"
-    val name = "Reminders" + (if (sound) "" else " (silent)") + (if (vibrate) "" else " (no vibration)")
+private fun channel(c: Context, sound: Boolean, vibrate: Boolean, uri: String = ""): String {
+    val custom = sound && uri.isNotEmpty()
+    val id = "reminders_s${if (sound) 1 else 0}_v${if (vibrate) 1 else 0}" + if (custom) "_${uri.hashCode()}" else ""
+    val name = "Reminders" + (if (custom) " (apni sound)" else "") + (if (sound) "" else " (silent)") + (if (vibrate) "" else " (no vibration)")
     val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
     if (!sound) ch.setSound(null, null)
+    if (custom) {
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
+        ch.setSound(Uri.parse(uri), attributes)
+    }
     ch.enableVibration(vibrate)
     c.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     return id
@@ -90,7 +95,7 @@ private fun show(c: Context, r: Reminder) {
         .setAllowGeneratedReplies(false)
         .build()
 
-    val n = NotificationCompat.Builder(c, channel(c, r.sound, r.vibrate))
+    val n = NotificationCompat.Builder(c, channel(c, r.sound, r.vibrate, r.soundUri))
         .setSmallIcon(R.drawable.ic_notify)
         .setContentTitle(r.title)
         .setContentText(text)

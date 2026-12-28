@@ -60,7 +60,6 @@ fun Notes() {
     if (current != null) {
         var title by remember(current.id) { mutableStateOf(current.title) }
         var body by remember(current.id) { mutableStateOf(current.body) }
-        var confirm by remember { mutableStateOf(false) }
         fun save() {
             val others = notes.filter { it.id != current.id }
             store(if (title.isBlank() && body.isBlank()) others else listOf(current.copy(title = title, body = body)) + others)
@@ -71,37 +70,27 @@ fun Notes() {
             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") })
             OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth(), label = { Text("Likho…") }, minLines = 10)
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { save() }) { Text("Save") }
+                MagneticButton("Save") { save() }
                 OutlinedButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "$title\n\n$body")
                     context.startActivity(Intent.createChooser(send, "Share"))
                 }) { Text("Share") }
-                TextButton(onClick = { confirm = true }) { Text("Delete") }
             }
-        }
-        if (confirm) {
-            AlertDialog(
-                onDismissRequest = { confirm = false },
-                title = { Text("Delete karein?") },
-                confirmButton = {
-                    TextButton(onClick = { store(notes.filter { it.id != current.id }) }) { Text("Delete") }
-                },
-                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-            )
+            HoldButton("Delete ke liye dabaye rakho", Modifier.padding(top = 16.dp)) {
+                store(notes.filter { it.id != current.id })
+            }
         }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
         Heading("Dil ki baatein")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KINDS.forEach { FilterChip(it == kind, { kind = it }, { Text(it) }) }
+        PillTabs(KINDS, KINDS.indexOf(kind)) { kind = KINDS[it] }
+        Spacer(Modifier.height(12.dp))
+        SearchExpand(search) { search = it }
+        MagneticButton("Naya $kind", Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            editing = Note(System.currentTimeMillis(), kind, "", "")
         }
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
-        Button(
-            onClick = { editing = Note(System.currentTimeMillis(), kind, "", "") },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        ) { Text("+ Naya $kind") }
         LazyColumn {
             items(notes.filter { it.kind == kind && (it.title + " " + it.body).contains(search, true) }, key = { it.id }) {
                 Tile(onClick = { editing = it }) {

@@ -4,6 +4,11 @@ import android.graphics.Typeface
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +39,13 @@ fun rememberAreeType(): Typography {
             }
             return FontFamily.SansSerif
         }
-        val head = family(700, "satoshi", "urbanist")
+        val head = family(900, "satoshi", "urbanist")
         val body = family(400, "figtree")
         val label = family(600, "urbanist")
         val t = Typography()
         Typography(
             displaySmall = t.displaySmall.copy(fontFamily = head, fontWeight = FontWeight.Bold),
+            headlineLarge = t.headlineLarge.copy(fontFamily = head, fontWeight = FontWeight.Black),
             headlineMedium = t.headlineMedium.copy(fontFamily = head, fontWeight = FontWeight.Bold),
             headlineSmall = t.headlineSmall.copy(fontFamily = head, fontWeight = FontWeight.Bold),
             titleLarge = t.titleLarge.copy(fontFamily = head),
@@ -54,12 +60,15 @@ fun rememberAreeType(): Typography {
     }
 }
 
+/** The logo in its original colours on a white badge. */
 @Composable
-fun Logo(size: Int, tint: Color = MaterialTheme.colorScheme.primary) {
-    Image(
-        painterResource(R.drawable.logo), "Aree", Modifier.size(size.dp),
-        colorFilter = ColorFilter.tint(tint),
-    )
+fun Logo(size: Int) {
+    Box(Modifier.size(size.dp).shadow(8.dp, CircleShape).background(Color.White, CircleShape)) {
+        Image(
+            painterResource(R.drawable.logo), "Aree", Modifier.fillMaxSize().padding((size / 8).dp),
+            colorFilter = ColorFilter.tint(Color(0xFF2A303C)),
+        )
+    }
 }
 
 /** Soft glows that drift slowly behind every screen. */

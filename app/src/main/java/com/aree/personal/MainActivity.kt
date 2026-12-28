@@ -1,8 +1,12 @@
 package com.aree.personal
 
 import android.Manifest
+import android.app.Activity
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,11 +14,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,10 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -86,14 +91,21 @@ class MainActivity : ComponentActivity() {
         setContent {
             var theme by remember { mutableIntStateOf(Store.theme(this)) }
             var onboarded by remember { mutableStateOf(Store.onboarded(this)) }
+            var entered by remember { mutableStateOf(Cloud.user() != null || Store.skippedSignIn(this)) }
             MaterialTheme(colorScheme = scheme(THEMES[theme.coerceIn(THEMES.indices)]), typography = rememberAreeType()) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Backdrop()
                     Box(Modifier.safeDrawingPadding()) {
-                        if (!onboarded) {
-                            Welcome { Store.setOnboarded(this@MainActivity); onboarded = true }
-                        } else {
-                            Main(tick, theme, { tick++ }) { theme = it; Store.setTheme(this@MainActivity, it) }
+                        val stage = if (!onboarded) 0 else if (!entered) 1 else 2
+                        Crossfade(stage, animationSpec = tween(600), label = "stage") {
+                            when (it) {
+                                0 -> Welcome { Store.setOnboarded(this@MainActivity); onboarded = true }
+                                1 -> SignInScreen { entered = true }
+                                else -> Main(tick, theme, { tick++ }) { picked ->
+                                    theme = picked
+                                    Store.setTheme(this@MainActivity, picked)
+                                }
+                            }
                         }
                     }
                 }
@@ -116,49 +128,55 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Welcome(onStart: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onStart() }
-    LaunchedEffect(Unit) { visible = true }
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.background, colors.secondary))),
-        contentAlignment = Alignment.Center,
+    var level by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { delay(300); level = 0.75f }
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { it / 3 }) {
-            Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Logo(140)
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "Everything for u my heart", style = MaterialTheme.typography.displaySmall,
-                    color = colors.primary, textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    "Aap ke reminders, apne messages ke saath. Yaad dilane ke liye notification ki ijazat chahiye.",
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(32.dp))
-                Button(onClick = {
-                    if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else onStart()
-                }) { Text("Get Started") }
-            }
+        LiquidHeart(level, Modifier.size(180.dp))
+        Spacer(Modifier.height(32.dp))
+        Text(
+            "Everything for u my heart", Modifier.enter(), style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("Yaad dilane ke liye notification ki ijazat chahiye.", textAlign = TextAlign.Center)
+        Spacer(Modifier.height(40.dp))
+        MagneticButton("Get Started", Modifier.fillMaxWidth()) {
+            if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else onStart()
         }
     }
+}
+
+private fun categoryIcon(category: String): ImageVector = when (category) {
+    "Namaz" -> Icons.Rounded.Mosque
+    "Gym" -> Icons.Rounded.FitnessCenter
+    "Daily Routine" -> Icons.Rounded.Checklist
+    "Madarsa" -> Icons.Rounded.School
+    "Hifz" -> Icons.Rounded.AutoStories
+    "Wake-up" -> Icons.Rounded.WbSunny
+    "Sleep" -> Icons.Rounded.Bedtime
+    else -> Icons.Rounded.Notifications
+}
+
+@Composable
+private fun IconBadge(icon: ImageVector) {
+    Box(
+        Modifier.size(52.dp).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null) }
 }
 
 @Composable
 fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
+    var more by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Reminder?>(null) }
     val reminders = remember(tick) { Store.reminders(context).sortedBy { it.hour * 60 + it.minute } }
-
-    val current = editing
-    if (current != null) {
-        Editor(current, isNew = reminders.none { it.id == current.id }) { editing = null; refresh() }
-        return
-    }
 
     fun newReminder() {
         val now = Calendar.getInstance()
@@ -169,42 +187,78 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
         )
     }
 
-    var more by remember { mutableIntStateOf(0) }
-    Scaffold(
-        containerColor = Color.Transparent,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                listOf("🏠" to "Home", "⏰" to "Alarms", "🖼" to "Gallery", "📖" to "Notes", "✨" to "More")
-                    .forEachIndexed { i, (icon, label) ->
-                        NavigationBarItem(tab == i, { tab = i }, { Text(icon, fontSize = 20.sp) }, label = { Text(label) })
-                    }
-            }
+    fun change(r: Reminder) {
+        Store.edit(context, r)
+        Scheduler.schedule(context, r)
+        refresh()
+        Cloud.sync(context)
+    }
+
+    fun remove(r: Reminder) {
+        Scheduler.cancel(context, r.id)
+        Store.delete(context, r.id)
+        refresh()
+        Cloud.sync(context)
+    }
+
+    AnimatedContent(
+        editing,
+        transitionSpec = {
+            (slideInVertically(spring(0.8f, 300f)) { it / 4 } + fadeIn()) togetherWith fadeOut()
         },
-        floatingActionButton = {
-            if (tab < 2) FloatingActionButton(onClick = { newReminder() }) { Text("+", fontSize = 28.sp) }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).padding(horizontal = 16.dp).fillMaxSize()) {
-            Crossfade(tab, label = "tab") { shown ->
-                when (shown) {
-                    0 -> Home(reminders) { tab = it }
-                    1 -> ReminderList(reminders, { editing = it }) {
-                        Store.edit(context, it); Scheduler.schedule(context, it); refresh(); Cloud.sync(context)
-                    }
-                    2 -> Gallery()
-                    3 -> Notes()
-                    else -> Column {
-                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Themes", "History", "Account").forEachIndexed { i, label ->
-                                FilterChip(more == i, { more = i }, { Text(label) })
+        contentKey = { it?.id },
+        label = "editor",
+    ) { current ->
+        if (current != null) {
+            Editor(current, isNew = reminders.none { it.id == current.id }) { editing = null; refresh() }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    AnimatedContent(
+                        tab,
+                        transitionSpec = {
+                            val side = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(spring(0.8f, 300f)) { side * it / 3 } + fadeIn()) togetherWith
+                                (slideOutHorizontally { -side * it / 3 } + fadeOut())
+                        },
+                        label = "tab",
+                    ) { shown ->
+                        when (shown) {
+                            0 -> Home(reminders, refresh) { tab = it }
+                            1 -> ReminderList(
+                                reminders, { editing = it }, ::change, ::remove,
+                                { change(it.copy(id = Store.nextId(context), key = java.util.UUID.randomUUID().toString())) },
+                            )
+                            2 -> Gallery()
+                            3 -> Notes()
+                            else -> Column(Modifier.fillMaxSize()) {
+                                Spacer(Modifier.height(12.dp))
+                                PillTabs(listOf("Themes", "History", "Settings", "Account"), more) { more = it }
+                                Crossfade(more, label = "more") {
+                                    when (it) {
+                                        0 -> Themes(theme, onTheme)
+                                        1 -> History(remember(tick) { Store.history(context) })
+                                        2 -> Settings()
+                                        else -> Account(refresh)
+                                    }
+                                }
                             }
                         }
-                        when (more) {
-                            0 -> Themes(theme, onTheme)
-                            1 -> History(remember(tick) { Store.history(context) })
-                            else -> Account(refresh)
-                        }
                     }
+                    if (tab < 2) {
+                        MagneticButton(
+                            "Naya", Modifier.align(Alignment.BottomEnd).padding(bottom = 12.dp), Icons.Rounded.Add,
+                        ) { newReminder() }
+                    }
+                }
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    PillTabs(
+                        listOf("Home", "Alarms", "Gallery", "Notes", "More"), tab,
+                        listOf(
+                            Icons.Rounded.Home, Icons.Rounded.Alarm, Icons.Rounded.PhotoLibrary,
+                            Icons.Rounded.MenuBook, Icons.Rounded.Settings,
+                        ),
+                    ) { tab = it }
                 }
             }
         }
@@ -216,29 +270,17 @@ private fun time(h: Int, m: Int): String {
     return String.format(Locale.US, "%d:%02d %s", hour, m, if (h < 12) "AM" else "PM")
 }
 
-@Composable
-fun Heading(text: String) =
-    Text(text, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
+private fun whenText(at: Long) = SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(at))
 
 @Composable
-fun Tile(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val base = Modifier.fillMaxWidth().padding(bottom = 12.dp).animateContentSize()
-    Card(
-        modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) { Column(Modifier.padding(16.dp), content = content) }
-}
-
-@Composable
-fun Home(reminders: List<Reminder>, open: (Int) -> Unit) {
+fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
     val upcoming = reminders.filter { it.enabled }
         .mapNotNull { r -> r.nextTrigger()?.let { it to r } }.sortedBy { it.first }
     val colors = MaterialTheme.colorScheme
-    LazyColumn(contentPadding = PaddingValues(bottom = 80.dp)) {
+    LazyColumn(contentPadding = PaddingValues(bottom = 90.dp)) {
         item {
             Column(
-                Modifier.fillMaxWidth().padding(vertical = 16.dp).clip(RoundedCornerShape(32.dp))
+                Modifier.fillMaxWidth().padding(vertical = 16.dp).enter().clip(RoundedCornerShape(36.dp))
                     .background(Brush.linearGradient(listOf(colors.primary, colors.secondary)))
                     .padding(24.dp),
             ) {
@@ -247,56 +289,89 @@ fun Home(reminders: List<Reminder>, open: (Int) -> Unit) {
                         Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = colors.onPrimary)
                         Text("Assalam o Alaikum", style = MaterialTheme.typography.headlineMedium, color = colors.onPrimary)
                     }
-                    Logo(56, colors.onPrimary)
+                    Logo(60)
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 val next = upcoming.firstOrNull()
                 Text(if (next == null) "Koi reminder nahi" else "Agla reminder", color = colors.onPrimary)
                 if (next != null) {
                     Text(next.second.title, style = MaterialTheme.typography.headlineSmall, color = colors.onPrimary)
-                    Text(SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(next.first)), color = colors.onPrimary)
+                    Text(whenText(next.first), color = colors.onPrimary)
                 }
             }
+        }
+        item { PrayerCard(refresh) }
+        item {
             val tiles = listOf(
-                Triple("⏰", "Reminders", 1), Triple("🖼", "Private Gallery", 2),
-                Triple("📖", "Shayari & Notes", 3), Triple("🎨", "Themes", 4),
+                Triple(Icons.Rounded.Alarm, "Reminders", 1), Triple(Icons.Rounded.PhotoLibrary, "Gallery", 2),
+                Triple(Icons.Rounded.MenuBook, "Shayari", 3), Triple(Icons.Rounded.Palette, "Themes", 4),
             )
             tiles.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     row.forEach { (icon, label, target) ->
                         Box(Modifier.weight(1f)) {
                             Tile(onClick = { open(target) }) {
-                                Text(icon, fontSize = 32.sp)
-                                Spacer(Modifier.height(8.dp))
+                                IconBadge(icon)
+                                Spacer(Modifier.height(12.dp))
                                 Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             }
                         }
                     }
                 }
             }
-            if (upcoming.size > 1) Heading("Aage kya hai")
         }
+        if (upcoming.size > 1) item { Heading("Aage kya hai") }
         items(upcoming.drop(1).take(5)) { (at, r) ->
             Tile {
-                Text(r.title, style = MaterialTheme.typography.titleLarge)
-                Text(r.category + " • " + SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(Date(at)))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(categoryIcon(r.category))
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text(r.title, style = MaterialTheme.typography.titleLarge)
+                        Text(whenText(at))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun ReminderList(reminders: List<Reminder>, onEdit: (Reminder) -> Unit, onChange: (Reminder) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(bottom = 80.dp)) {
-        item { Heading("Reminders") }
+fun ReminderList(
+    reminders: List<Reminder>,
+    onEdit: (Reminder) -> Unit,
+    onChange: (Reminder) -> Unit,
+    onDelete: (Reminder) -> Unit,
+    onCopy: (Reminder) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 90.dp)) {
+        item {
+            Heading("Reminders")
+            if (reminders.isEmpty()) Text("Neeche Naya dabao aur pehla reminder banao.")
+        }
         items(reminders, key = { it.id }) { r ->
+            var menu by remember { mutableStateOf(false) }
             Tile(onClick = { onEdit(r) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(time(r.hour, r.minute), fontSize = 24.sp)
-                        Text("${r.title} • ${r.category}")
+                    IconBadge(categoryIcon(r.category))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(time(r.hour, r.minute), style = MaterialTheme.typography.headlineSmall)
+                        Text(r.title, maxLines = 1)
                     }
-                    Switch(r.enabled, { onChange(r.copy(enabled = it)) })
+                    SquashToggle(r.enabled) { onChange(r.copy(enabled = it)) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Menu") }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                { Text("Edit") }, { menu = false; onEdit(r) },
+                                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            )
+                            DropdownMenuItem(
+                                { Text("Copy banao") }, { menu = false; onCopy(r) },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                            )
+                            HoldButton("Dabaye rakho", Modifier.padding(8.dp)) { menu = false; onDelete(r) }
+                        }
+                    }
                 }
             }
         }
@@ -305,16 +380,21 @@ fun ReminderList(reminders: List<Reminder>, onEdit: (Reminder) -> Unit, onChange
 
 @Composable
 fun History(entries: List<Entry>) {
-    LazyColumn {
+    LazyColumn(Modifier.fillMaxSize()) {
         item {
             Heading("History")
             if (entries.isEmpty()) Text("Notification ke buttons dabaoge to yahan record aayega.")
         }
         items(entries) { e ->
             Tile {
-                Text((if (e.done) "✅ " else "✍️ ") + e.title, fontSize = 18.sp)
-                Text(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(e.time)))
-                if (!e.done) Text("Reason: " + e.reason.ifBlank { "(khali)" })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(if (e.done) Icons.Rounded.CheckCircle else Icons.Rounded.Edit)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(e.title, style = MaterialTheme.typography.titleLarge)
+                        Text(SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(e.time)))
+                        if (!e.done) Text("Reason: " + e.reason.ifBlank { "(khali)" })
+                    }
+                }
             }
         }
     }
@@ -322,21 +402,37 @@ fun History(entries: List<Entry>) {
 
 @Composable
 fun Themes(selected: Int, onSelect: (Int) -> Unit) {
-    LazyColumn {
+    LazyColumn(Modifier.fillMaxSize()) {
         item { Heading("Themes") }
         itemsIndexed(THEMES) { i, p ->
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(24.dp))
-                    .background(Color(p.bg)).clickable { onSelect(i) }.padding(16.dp),
+                Modifier.fillMaxWidth().padding(bottom = 12.dp).enter().clip(RoundedCornerShape(28.dp))
+                    .background(Color(p.bg)).clickable { onSelect(i) }.padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(p.name, color = Color(p.text), modifier = Modifier.weight(1f))
                 listOf(p.card, p.secondary, p.primary).forEach {
-                    Box(Modifier.padding(start = 6.dp).size(24.dp).clip(CircleShape).background(Color(it)))
+                    Box(Modifier.padding(start = 6.dp).size(26.dp).clip(CircleShape).background(Color(it)))
                 }
-                Text(if (i == selected) "  ✓" else "     ", color = Color(p.text))
+                Box(Modifier.padding(start = 10.dp).size(24.dp)) {
+                    if (i == selected) Icon(Icons.Rounded.CheckCircle, "Chuna hua", tint = Color(p.text))
+                }
             }
         }
+    }
+}
+
+@Composable
+fun Settings() {
+    val context = LocalContext.current
+    Column {
+        Heading("Settings")
+        Tile {
+            Text("\"Baad\" button kitni der baad yaad dilaye", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            TiltSlider(Store.snooze(context), 1..60, "min") { Store.setSnooze(context, it) }
+        }
+        Text("Notification sound har reminder ke andar se badalti hai.")
     }
 }
 
@@ -349,60 +445,95 @@ private fun Chips(options: List<String>, selected: (String) -> Boolean, onClick:
 
 @Composable
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(value, onChange)
+        SquashToggle(value, onChange)
     }
 }
+
+private fun soundName(context: android.content.Context, uri: String): String =
+    if (uri.isEmpty()) "Default"
+    else runCatching { RingtoneManager.getRingtone(context, Uri.parse(uri)).getTitle(context) }.getOrDefault("Apni sound")
 
 @Composable
 fun Editor(initial: Reminder, isNew: Boolean, close: () -> Unit) {
     val context = LocalContext.current
     var r by remember { mutableStateOf(initial) }
-    var messages by remember { mutableStateOf(initial.messages.joinToString("\n")) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    // null means "not edited": show the ready-made messages for this category.
+    var typed by remember { mutableStateOf(initial.messages.takeIf { it.isNotEmpty() }?.joinToString("\n")) }
+    var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val repeats = mapOf("Daily" to "daily", "Aik baar" to "once", "Chune hue din" to "days")
     val week = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val presets = presetMessages(r.category, r.title).joinToString("\n")
     BackHandler(onBack = close)
 
+    val sound = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            r = r.copy(soundUri = uri?.toString().orEmpty(), sound = uri != null)
+        }
+    }
+
+    if (saving) {
+        LaunchedEffect(Unit) { delay(600); close() }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Heading(if (isNew) "Naya reminder" else "Reminder edit karo")
+        Heading(if (isNew) "Naya reminder" else "Edit reminder")
         Chips(CATEGORIES, { it == r.category }) { r = r.copy(category = it) }
         if (r.category == "Namaz") {
-            Chips(listOf("Fajr", "Zuhr", "Asr", "Maghrib", "Isha"), { it == r.title }) { r = r.copy(title = it) }
+            Chips(PRAYERS, { it == r.title }) { r = r.copy(title = it) }
         }
         OutlinedTextField(r.title, { r = r.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Title") })
         OutlinedTextField(r.note, { r = r.copy(note = it) }, Modifier.fillMaxWidth(), label = { Text("Description") })
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = {
+        Spacer(Modifier.height(16.dp))
+        MagneticButton("Time: " + time(r.hour, r.minute), Modifier.fillMaxWidth(), Icons.Rounded.Schedule) {
             TimePickerDialog(context, { _, h, m -> r = r.copy(hour = h, minute = m) }, r.hour, r.minute, false).show()
-        }) { Text("Time: " + time(r.hour, r.minute)) }
-        Chips(repeats.keys.toList(), { repeats[it] == r.repeat }) { r = r.copy(repeat = repeats.getValue(it)) }
-        if (r.repeat == "once") {
+        }
+        Spacer(Modifier.height(12.dp))
+        PillTabs(repeats.keys.toList(), repeats.values.indexOf(r.repeat)) { r = r.copy(repeat = repeats.values.elementAt(it)) }
+        AnimatedVisibility(r.repeat == "once") {
             OutlinedButton(onClick = {
                 DatePickerDialog(context, { _, y, m, d -> r = r.copy(year = y, month = m, day = d) }, r.year, r.month, r.day).show()
             }) { Text("Date: ${r.day}/${r.month + 1}/${r.year}") }
         }
-        if (r.repeat == "days") {
+        AnimatedVisibility(r.repeat == "days") {
             Chips(week, { (week.indexOf(it) + 1) in r.days }) {
                 val d = week.indexOf(it) + 1
                 r = r.copy(days = if (d in r.days) r.days - d else r.days + d)
             }
         }
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
-            messages, { messages = it }, Modifier.fillMaxWidth(), minLines = 3,
-            label = { Text("Apne messages (khali = tayyar messages)") },
+            typed ?: presets, { typed = it }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 10,
+            label = { Text("Messages (har line aik message)") },
         )
         Toggle("Messages badal badal kar aayen", r.rotate) { r = r.copy(rotate = it) }
         Toggle("Sound", r.sound) { r = r.copy(sound = it) }
+        OutlinedButton(onClick = {
+            sound.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION or RingtoneManager.TYPE_ALARM)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    .putExtra(
+                        RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                        r.soundUri.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) },
+                    )
+            )
+        }) {
+            Icon(Icons.Rounded.MusicNote, null)
+            Text("  Sound: " + soundName(context, r.soundUri), maxLines = 1)
+        }
         Toggle("Vibration", r.vibrate) { r = r.copy(vibrate = it) }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(12.dp))
-        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+        Spacer(Modifier.height(16.dp))
+        MorphButton("Save", saving) {
+            val own = typed?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val saved = r.copy(
                 title = r.title.trim().ifBlank { r.category },
-                messages = messages.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                messages = if (own.joinToString("\n") == presets) emptyList() else own,
                 enabled = true,
             )
             if (saved.nextTrigger() == null) {
@@ -411,26 +542,17 @@ fun Editor(initial: Reminder, isNew: Boolean, close: () -> Unit) {
                 Store.edit(context, saved)
                 Scheduler.schedule(context, saved)
                 Cloud.sync(context)
+                saving = true
+            }
+        }
+        TextButton(onClick = close) { Text("Cancel") }
+        if (!isNew) {
+            HoldButton("Delete ke liye dabaye rakho") {
+                Scheduler.cancel(context, initial.id)
+                Store.delete(context, initial.id)
+                Cloud.sync(context)
                 close()
             }
-        }) { Text("Save") }
-        TextButton(onClick = close) { Text("Cancel") }
-        if (!isNew) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
-    }
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Reminder delete karein?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    Scheduler.cancel(context, initial.id)
-                    Store.delete(context, initial.id)
-                    Cloud.sync(context)
-                    close()
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-        )
+        }
     }
 }

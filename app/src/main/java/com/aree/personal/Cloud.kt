@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +97,63 @@ object Cloud {
 }
 
 @Composable
+private fun SignInButton(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    fun fail(message: String?) {
+        busy = false
+        error = "Sign-in fail: $message"
+    }
+
+    MorphButton("Google se Sign in", busy) {
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val option = GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id)).build()
+                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                val credential = CredentialManager.create(context).getCredential(context, request).credential
+                if (credential !is CustomCredential ||
+                    credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    fail("Google account nahi mila")
+                    return@launch
+                }
+                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                FirebaseAuth.getInstance()
+                    .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+                    .addOnSuccessListener { busy = false; onDone() }
+                    .addOnFailureListener { fail(it.localizedMessage) }
+            } catch (e: Exception) {
+                fail(e.localizedMessage)
+            }
+        }
+    }
+    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+}
+
+/** First screen after the welcome. */
+@Composable
+fun SignInScreen(done: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.enter()) { Logo(128) }
+        Spacer(Modifier.height(24.dp))
+        Text("Pehle Sign in", style = MaterialTheme.typography.headlineLarge)
+        Text("Taake aap ke reminders mehfooz rahein", textAlign = TextAlign.Center)
+        Spacer(Modifier.height(32.dp))
+        SignInButton { Cloud.sync(context); done() }
+        TextButton(onClick = { Store.skipSignIn(context); done() }) { Text("Baad mein") }
+    }
+}
+
+@Composable
 fun Account(refresh: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -103,36 +162,9 @@ fun Account(refresh: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     fun sync() {
-        status = "Sync ho raha hai…"
-        Cloud.sync(context) { status = it; refresh() }
-    }
-
-    fun fail(message: String?) {
-        busy = false
-        status = "Sign-in fail: $message"
-    }
-
-    fun signIn() = scope.launch {
         busy = true
         status = ""
-        try {
-            val option = GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id)).build()
-            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-            val credential = CredentialManager.create(context).getCredential(context, request).credential
-            if (credential !is CustomCredential ||
-                credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-            ) {
-                fail("Google account nahi mila")
-                return@launch
-            }
-            val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
-            FirebaseAuth.getInstance()
-                .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                .addOnSuccessListener { user = it.user; busy = false; sync() }
-                .addOnFailureListener { fail(it.localizedMessage) }
-        } catch (e: Exception) {
-            fail(e.localizedMessage)
-        }
+        Cloud.sync(context) { status = it; busy = false; refresh() }
     }
 
     Column {
@@ -141,12 +173,13 @@ fun Account(refresh: () -> Unit) {
         if (current == null) {
             Text("Sign in karo taake reminders aur history cloud mein save hon.")
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { signIn() }, enabled = !busy) { Text("Google se Sign in") }
+            SignInButton { user = Cloud.user(); sync() }
         } else {
-            Text(current.displayName.orEmpty(), fontSize = 20.sp)
-            Text(current.email.orEmpty())
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = { sync() }) { Text("Abhi sync karo") }
+            Tile {
+                Text(current.displayName.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                Text(current.email.orEmpty())
+            }
+            MorphButton("Abhi sync karo", busy) { sync() }
             TextButton(onClick = {
                 FirebaseAuth.getInstance().signOut()
                 scope.launch {
