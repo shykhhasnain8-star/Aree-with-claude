@@ -57,7 +57,7 @@ private fun applyLogo(c: Context, alias: String) {
 @Composable
 fun Looks(selected: Int, onSelect: (Int) -> Unit) {
     val context = LocalContext.current
-    var preview by remember { mutableIntStateOf(selected) }
+    var preview by remember { mutableIntStateOf(selected.coerceIn(THEMES.indices)) }
     var logo by remember { mutableStateOf(chosenLogo(context)) }
     val p = THEMES[preview]
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -102,6 +102,7 @@ fun Looks(selected: Int, onSelect: (Int) -> Unit) {
         }
 
         Heading("App logo")
+        CustomLogoPicker()
         LOGOS.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 row.forEach { l ->

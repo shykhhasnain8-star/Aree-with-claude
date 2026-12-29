@@ -49,6 +49,6 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: Aree-APK-v0.8
+          name: Aree-APK-v0.9
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

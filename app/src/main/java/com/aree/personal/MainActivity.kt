@@ -52,18 +52,10 @@ data class Palette(
 )
 
 val THEMES = listOf(
-    Palette("Areesha Rose", 0xFFFFF4F6, 0xFFFFFFFF, 0xFFC2456E, 0xFFFFC2D4, 0xFF3A1626),
-    Palette("Champagne", 0xFFFBF5EC, 0xFFFFFDF9, 0xFFA67745, 0xFFF1DCBB, 0xFF38291A),
-    Palette("Sage", 0xFFF2F6F0, 0xFFFFFFFF, 0xFF527A5E, 0xFFCBE3D0, 0xFF1C2C21),
-    Palette("Lilac Dream", 0xFFF7F3FF, 0xFFFFFFFF, 0xFF7C55C7, 0xFFE0D0FF, 0xFF26184A),
-    Palette("Peach Glow", 0xFFFFF3EC, 0xFFFFFFFF, 0xFFD9633B, 0xFFFFCDB2, 0xFF431D0E),
-    Palette("Baby Blue", 0xFFF0F8FF, 0xFFFFFFFF, 0xFF3A82C4, 0xFFC4E2FA, 0xFF12304A),
-    Palette("Deep Ocean", 0xFF07171C, 0xFF10272E, 0xFF62D6D0, 0xFF1E5258, 0xFFE8FBF9, true),
-    Palette("Velvet Wine", 0xFF1A070F, 0xFF2D101C, 0xFFFF8FAB, 0xFF6B1F3A, 0xFFFFEAF0, true),
-    Palette("Emerald Night", 0xFF06160F, 0xFF0F261B, 0xFF66E0A8, 0xFF1C5139, 0xFFEAFBF2, true),
-    Palette("Starry Night", 0xFF0A0C1C, 0xFF151A34, 0xFFA8B8FF, 0xFF2F3A78, 0xFFEEF0FF, true),
-    Palette("Golden Dusk", 0xFF150E06, 0xFF261B0D, 0xFFFFC76A, 0xFF5E4016, 0xFFFFF4E0, true),
-    Palette("Noir Ember", 0xFF0B0C10, 0xFF1B1D23, 0xFFFF6A3D, 0xFF4A2A22, 0xFFF5F2EF, true),
+    Palette("Royal Amethyst", 0xFF160B29, 0xFF32134E, 0xFFA45CE0, 0xFF652C91, 0xFFE5C8FF, true),
+    Palette("British Racing", 0xFF071C17, 0xFF103D2D, 0xFFB89A52, 0xFF176B4C, 0xFFF1E8D1, true),
+    Palette("Burgundy Royale", 0xFF21090F, 0xFF45121F, 0xFFB64C63, 0xFF781F35, 0xFFE7B6BC, true),
+    Palette("Titanium Platinum", 0xFF101216, 0xFF252A32, 0xFFAAB4C0, 0xFF596574, 0xFFF1F3F5, true),
 )
 
 private fun scheme(p: Palette): ColorScheme {

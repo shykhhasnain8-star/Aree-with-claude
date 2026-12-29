@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +65,12 @@ fun rememberAreeType(): Typography {
 /** The logo in its original colours on a white badge. */
 @Composable
 fun Logo(size: Int) {
+    val context = LocalContext.current
+    val own = remember(CustomLogo.version) { CustomLogo.load(context) }
+    if (own != null) {
+        Image(own.asImageBitmap(), "Aree", Modifier.size(size.dp).shadow(8.dp, CircleShape).clip(CircleShape))
+        return
+    }
     Box(Modifier.size(size.dp).shadow(8.dp, CircleShape).background(Color.White, CircleShape)) {
         Image(
             painterResource(R.drawable.logo), "Aree", Modifier.fillMaxSize().padding((size / 8).dp),
