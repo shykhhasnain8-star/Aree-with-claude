@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,17 +77,29 @@ fun Looks(selected: Int, onSelect: (Int) -> Unit) {
                 Text("Button", color = if (p.dark) Color(p.bg) else Color.White)
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
-            THEMES.forEachIndexed { i, t ->
-                val grow by animateFloatAsState(if (i == preview) 1.15f else 1f, spring(0.5f), label = "g")
-                Box(
-                    Modifier.padding(8.dp).size(52.dp).graphicsLayer(scaleX = grow, scaleY = grow).clip(CircleShape)
-                        .background(Color(t.bg)).border(3.dp, Color(t.primary), CircleShape).clickable { preview = i },
-                    contentAlignment = Alignment.Center,
-                ) { Box(Modifier.size(22.dp).clip(CircleShape).background(Color(t.secondary))) }
+        MagneticButton(
+            if (preview == selected) "Lagi hui hai" else "Ye theme lagao", Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        ) { onSelect(preview) }
+        THEMES.indices.chunked(2).forEach { row ->
+            Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { i ->
+                    val t = THEMES[i]
+                    val grow by animateFloatAsState(if (i == preview) 1f else 0.95f, spring(0.5f), label = "g")
+                    Column(
+                        Modifier.weight(1f).graphicsLayer(scaleX = grow, scaleY = grow).clip(RoundedCornerShape(24.dp))
+                            .background(Brush.linearGradient(listOf(Color(t.bg), Color(t.secondary))))
+                            .border(if (i == preview) 3.dp else 1.dp, Color(t.primary), RoundedCornerShape(24.dp))
+                            .clickable { preview = i }.padding(14.dp),
+                    ) {
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(t.primary)))
+                        Spacer(Modifier.height(20.dp))
+                        Text(t.name, color = Color(t.text), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text(if (i == selected) "Lagi hui" else if (t.dark) "Dark" else "Light", color = Color(t.text),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
-        MagneticButton(if (preview == selected) "Lagi hui hai" else "Ye theme lagao", Modifier.fillMaxWidth()) { onSelect(preview) }
 
         Heading("App logo")
         LOGOS.chunked(3).forEach { row ->

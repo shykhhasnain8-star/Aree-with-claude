@@ -38,8 +38,17 @@ jobs:
         if: hashFiles('app/src/main/assets/fonts/satoshi.ttf') != ''
         run: echo yes
       - run: gradle assembleDebug --stacktrace
+      - name: Check fonts inside APK
+        run: |
+          for f in satoshi figtree urbanist; do
+            if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q "assets/fonts/$f.ttf"; then
+              echo "::notice::FONT $f included"
+            else
+              echo "::warning::FONT $f MISSING"
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: Aree-APK-v0.7
+          name: Aree-APK-v0.8
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

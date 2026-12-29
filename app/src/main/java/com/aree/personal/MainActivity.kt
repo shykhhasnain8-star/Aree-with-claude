@@ -52,17 +52,17 @@ data class Palette(
 )
 
 val THEMES = listOf(
-    Palette("Rose", 0xFFFFF1F3, 0xFFFFFFFF, 0xFFB8506B, 0xFFF2B5C4, 0xFF3D1F27),
-    Palette("Warm Sand", 0xFFF7EFE2, 0xFFFFFBF4, 0xFF9C6B3C, 0xFFE3C9A0, 0xFF3B2B1B),
-    Palette("Olive", 0xFFF1F2E4, 0xFFFCFCF4, 0xFF66702F, 0xFFCBD29A, 0xFF25290F),
-    Palette("Lavender", 0xFFF3EEFC, 0xFFFFFFFF, 0xFF7457B3, 0xFFD3C3F2, 0xFF281C45),
-    Palette("Peach", 0xFFFFF0E8, 0xFFFFFAF7, 0xFFC4623C, 0xFFFFC4A8, 0xFF43210F),
-    Palette("Sky Blue", 0xFFEAF5FD, 0xFFFFFFFF, 0xFF2F77B0, 0xFFB5DBF5, 0xFF102E45),
-    Palette("Teal", 0xFF0E2A2C, 0xFF17393C, 0xFF5CD0C5, 0xFF2D6A68, 0xFFE4F7F4, true),
-    Palette("Burgundy", 0xFF2A0C15, 0xFF3E1521, 0xFFF09AAE, 0xFF7A2A41, 0xFFFDE9ED, true),
-    Palette("Emerald", 0xFF08241A, 0xFF113527, 0xFF6FD9A4, 0xFF1F6347, 0xFFE6F8EE, true),
-    Palette("Midnight", 0xFF0F1226, 0xFF1B2040, 0xFF9DB0FF, 0xFF3B4587, 0xFFECEEFF, true),
-    Palette("Sunset Gold", 0xFF231708, 0xFF382611, 0xFFFFC35C, 0xFF7A531A, 0xFFFFF2DA, true),
+    Palette("Areesha Rose", 0xFFFFF4F6, 0xFFFFFFFF, 0xFFC2456E, 0xFFFFC2D4, 0xFF3A1626),
+    Palette("Champagne", 0xFFFBF5EC, 0xFFFFFDF9, 0xFFA67745, 0xFFF1DCBB, 0xFF38291A),
+    Palette("Sage", 0xFFF2F6F0, 0xFFFFFFFF, 0xFF527A5E, 0xFFCBE3D0, 0xFF1C2C21),
+    Palette("Lilac Dream", 0xFFF7F3FF, 0xFFFFFFFF, 0xFF7C55C7, 0xFFE0D0FF, 0xFF26184A),
+    Palette("Peach Glow", 0xFFFFF3EC, 0xFFFFFFFF, 0xFFD9633B, 0xFFFFCDB2, 0xFF431D0E),
+    Palette("Baby Blue", 0xFFF0F8FF, 0xFFFFFFFF, 0xFF3A82C4, 0xFFC4E2FA, 0xFF12304A),
+    Palette("Deep Ocean", 0xFF07171C, 0xFF10272E, 0xFF62D6D0, 0xFF1E5258, 0xFFE8FBF9, true),
+    Palette("Velvet Wine", 0xFF1A070F, 0xFF2D101C, 0xFFFF8FAB, 0xFF6B1F3A, 0xFFFFEAF0, true),
+    Palette("Emerald Night", 0xFF06160F, 0xFF0F261B, 0xFF66E0A8, 0xFF1C5139, 0xFFEAFBF2, true),
+    Palette("Starry Night", 0xFF0A0C1C, 0xFF151A34, 0xFFA8B8FF, 0xFF2F3A78, 0xFFEEF0FF, true),
+    Palette("Golden Dusk", 0xFF150E06, 0xFF261B0D, 0xFFFFC76A, 0xFF5E4016, 0xFFFFF4E0, true),
     Palette("Noir Ember", 0xFF0B0C10, 0xFF1B1D23, 0xFFFF6A3D, 0xFF4A2A22, 0xFFF5F2EF, true),
 )
 
@@ -219,7 +219,7 @@ fun Main(tick: Int, theme: Int, refresh: () -> Unit, onTheme: (Int) -> Unit) {
                                         0 -> Features(feature) { feature = it }
                                         1 -> Looks(theme, onTheme)
                                         2 -> History(remember(tick) { Store.history(context) })
-                                        3 -> Settings()
+                                        3 -> Settings { more = it }
                                         else -> Account(refresh)
                                     }
                                 }
@@ -269,7 +269,8 @@ fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()), color = colors.onPrimary)
                         Text(hijriToday(LocalContext.current), color = colors.onPrimary, style = MaterialTheme.typography.labelMedium)
-                        Text("Assalam o Alaikum", style = MaterialTheme.typography.headlineMedium, color = colors.onPrimary)
+                        Text("Assalam o Alaikum,", color = colors.onPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text("Areesha", style = MaterialTheme.typography.displaySmall, color = colors.onPrimary)
                     }
                     Logo(60)
                 }
@@ -283,6 +284,7 @@ fun Home(reminders: List<Reminder>, refresh: () -> Unit, open: (Int) -> Unit) {
             }
         }
         item { BatteryWarning() }
+        item { ForAreesha { open(4) } }
         item { PrayerCard(refresh) }
         item {
             val tiles = listOf(
@@ -384,17 +386,41 @@ fun History(entries: List<Entry>) {
 }
 
 @Composable
-fun Settings() {
+fun Settings(open: (Int) -> Unit) {
     val context = LocalContext.current
+    var page by remember { mutableStateOf("") }
+    BackHandler(page.isNotEmpty()) { page = "" }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 90.dp)) {
-        Heading("Settings")
-        NotificationCheck()
-        Tile {
-            Text("\"Baad\" button kitni der baad yaad dilaye", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            TiltSlider(Store.snooze(context), 1..60, "min") { Store.setSnooze(context, it) }
+        Heading(page.ifEmpty { "Settings" })
+        when (page) {
+            "" -> {
+                SettingButton(Icons.Rounded.Palette, "Themes aur logo", "Rang aur app icon") { open(1) }
+                SettingButton(Icons.Rounded.Notifications, "Notifications", "Check, permissions, test") { page = "Notifications" }
+                SettingButton(Icons.Rounded.Schedule, "Baad button", "Dobara yaad dilane ka waqt") { page = "Baad button" }
+                SettingButton(Icons.Rounded.AccountCircle, "Account", "Google sign in aur sync") { open(4) }
+                SettingButton(Icons.Rounded.CheckCircle, "History", "Kiya aur reasons") { open(2) }
+            }
+            "Notifications" -> {
+                NotificationCheck()
+                Text("Sound har reminder ke andar se badalti hai.")
+            }
+            else -> Tile { TiltSlider(Store.snooze(context), 1..60, "min") { Store.setSnooze(context, it) } }
         }
-        Text("Notification sound har reminder ke andar se badalti hai.")
+        if (page.isNotEmpty()) TextButton(onClick = { page = "" }) { Text("Wapas") }
+    }
+}
+
+@Composable
+private fun SettingButton(icon: ImageVector, title: String, text: String, onClick: () -> Unit) {
+    Tile(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Icons.Rounded.ChevronRight, null)
+        }
     }
 }
 

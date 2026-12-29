@@ -83,7 +83,7 @@ fun Welcome(onStart: () -> Unit) {
             ) { shown ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val heading = if (shown == 0) title.take(typed.value.toInt()) else "Waqt par yaad"
-                    val text = if (shown == 0) "Aree" else "Namaz, gym, sabaq aur neend. Har reminder aap ke apne andaz mein."
+                    val text = if (shown == 0) "Aree, sirf Areesha ke liye" else "Namaz, gym, sabaq aur neend. Har reminder aap ke apne andaz mein."
                     Text(heading, color = Cream, style = MaterialTheme.typography.displaySmall, lineHeight = 44.sp, textAlign = TextAlign.Center, minLines = 2)
                     Spacer(Modifier.height(14.dp))
                     Text(text, color = Cream.copy(alpha = 0.7f), textAlign = TextAlign.Center, minLines = 2)
